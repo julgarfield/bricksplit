@@ -1,0 +1,79 @@
+<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BrickSplit · Build table</title>
+<style>
+body{margin:auto;max-width:850px;padding:18px;background:#f2f5f7;color:#163042;font:16px/1.45 system-ui}
+nav,article,aside{background:white;border-radius:12px;padding:16px;margin:12px 0}
+nav{position:sticky;top:0;z-index:2;box-shadow:0 4px 16px #1232}
+button{background:#153750;border:none;color:white;padding:9px;border-radius:6px;margin:2px;cursor:pointer}
+button:hover,button.active{background:#007664}
+a{color:#086759}strong{color:#994108}small{color:#486177}
+h3{margin:6px 0}article{scroll-margin-top:210px;border-left:5px solid #bdcbd4}
+.ready{border-color:#0d9674}.finished{opacity:.55}
+input{width:20px;height:20px;vertical-align:middle}
+#chart{position:relative;background:#ddd}#chart a{position:absolute;height:20px}
+#chart a:hover{background:black!important}ul{padding-left:20px}
+</style>
+<h1>BrickSplit / Build table</h1>
+@NOTICE@
+<p>Estimated @DURATION@ · @MOVES@ handoffs · <a href="pieces.csv">Parts CSV</a> · <a href="plan.json">Schedule</a></p>
+<p>Keep each assembly in a tray labeled with its A number. Click a title for the complete local MPD, including work by others. Build only the listed step. Check joins and stability with the booklet. No verified step or bag mapping. Picks count model references, including preassembled components.</p>
+<details><summary>Timeline · one row per builder from zero to @DURATION@</summary><div id=chart style="height:@HEIGHT@px">@BARS@</div></details>
+<nav><div id=filters><button onclick="show(0)">All</button>@BUTTONS@</div>
+<button onclick="jump()">Next ready</button><button onclick="save()">Save progress</button> <span id=progress></span>
+<div id=next></div></nav>
+<details><summary>Already started? Mark work through a local step</summary>
+<p>Check the assembly and all attached children first. This includes every prerequisite. Save and replan to rebalance.</p>
+<select id="upto">@OPTIONS@</select><button onclick="mark()">Mark through step</button></details>
+<label>Restore saved progress <input id=restore type=file accept=".json" style="width:auto"></label>
+<p>Use one shared screen. Check off completed tasks in dependency order. Save before closing. Restore adds to current progress. Replan from the downloaded JSON to change builders or resume.</p>
+@CARDS@
+<script>
+const cards=[...document.querySelectorAll('article')],done=new Set(@DONE@),deps=a=>a.dataset.deps.split(' ').filter(Boolean)
+let builder=Number(location.hash.slice(2))||0,first
+function show(b){
+ builder=b;first=null
+ document.querySelectorAll('#filters button').forEach((e,i)=>e.classList.toggle('active',i===b))
+ const locked=new Set(cards.filter(a=>done.has(a.id)).flatMap(deps))
+ for(let a of cards){
+ a.hidden=!!b && +a.dataset.b!==b
+ const missing=deps(a).filter(id=>!done.has(id)),ok=done.has(a.id)
+ a.className=ok?'finished':missing.length?'waiting':'ready'
+ a.querySelector('input').disabled=ok?locked.has(a.id):!!missing.length
+ a.querySelector('.status').textContent=ok?'Complete':missing.length?'Waiting for '+missing.join(', '):'Ready'
+ if(!a.hidden&&!first&&a.className==='ready')first=a
+ }
+ document.querySelector('#progress').textContent=done.size+' / @COUNT@ done'
+ document.querySelector('#next').textContent=first?'Next · '+first.querySelector('h3 a').textContent:'No ready work in this view'
+}
+function mark(){
+ const selected=document.querySelector('#upto').value
+ const add=new Set()
+ function visit(k){
+ if(done.has(k)||add.has(k))return
+ add.add(k);deps(document.getElementById(k)).forEach(visit)
+ }
+ visit(selected)
+ if(add.size&&confirm('Mark '+add.size+' tasks complete through '+selected+' including attached subassemblies?')){
+ for(let k of add){done.add(k);document.getElementById(k).querySelector('input').checked=true}
+ show(builder)
+ }
+}
+document.querySelector('#chart').onclick=()=>show(0)
+document.querySelector('#restore').onchange=async e=>{
+ try{
+ const state=JSON.parse(await e.target.files[0].text())
+ if(state.model!=='@MODEL@'||!Array.isArray(state.done))throw Error('Choose a progress file for this exact model.')
+ const update=new Set([...state.done,...done])
+ for(let id of update)if(!done.has(id)){
+ const a=document.getElementById(id)
+ if(!a||a.tagName!=='ARTICLE'||deps(a).some(k=>!update.has(k)))throw Error('Invalid or incomplete progress.')
+ }
+ for(let a of cards)if(update.has(a.id)){done.add(a.id);a.querySelector('input').checked=true}
+ show(builder)
+ }catch(err){alert(err.message)}
+}
+function jump(){first?.scrollIntoView()}
+for(let a of cards)a.querySelector('input').onchange=e=>{if(e.target.checked)done.add(a.id);else done.delete(a.id);show(builder)}
+function save(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({model:'@MODEL@',done:[...done]})],{type:'application/json'}));a.download='progress.json';a.click()}
+show(builder)
+</script>

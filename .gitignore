@@ -1,0 +1,25 @@
+data/
+plans/
+__pycache__/
+.venv/
+.ruff_cache/
+.DS_Store
+
+app/static/bundle.js
+app/static/font.woff2
+app/static/*-LICENSE.txt
+.pytest_cache/
+
+# Private configuration, credentials and local room data
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.sqlite*
+*.db
+*.db-*
+*.log
+node_modules/
